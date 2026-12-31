@@ -150,6 +150,22 @@ go test ./...     # run the Go tests
 
 Stop the local database and cache with `docker compose down`. Their data is retained in Docker volumes.
 
+## Tests
+
+```sh
+go test -race ./...
+```
+
+Tests that need PostgreSQL or Redis are skipped unless these variables are set:
+
+```sh
+TEST_DATABASE_URL='postgres://postgres:postgres@localhost:5432/postgres?sslmode=disable' \
+TEST_REDIS_ADDR=localhost:6379 \
+go test -race ./...
+```
+
+They are safe to run against the Compose services: database tests create and drop their own database, and cache tests only use their own keys. GitHub Actions runs every test on pull requests and pushes to `main`.
+
 ## Project Layout
 
 ```text
