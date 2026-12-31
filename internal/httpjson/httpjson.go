@@ -87,6 +87,7 @@ func WriteErrResponse(w http.ResponseWriter, err error) {
 		WriteErrMsg(w, http.StatusBadRequest, "invalid request body")
 
 	case errors.Is(err, apperrors.ErrLinkNotFound),
+		errors.Is(err, apperrors.ErrInvalidURL),
 		errors.Is(err, apperrors.ErrInvalidURLSchema),
 		errors.Is(err, apperrors.ErrInvalidHostname),
 		errors.Is(err, apperrors.ErrInvalidPort),
