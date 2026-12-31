@@ -66,3 +66,16 @@ VALUES (
     $1, $2, $3, $4, $5, $6, $7, $8, $9
 )
 RETURNING *;
+
+-- name: CountLinkClicks :one
+SELECT count(*) FROM click_events WHERE link_id = $1;
+
+-- name: CountLinkClicksByDay :many
+SELECT to_char(clicked_at AT TIME ZONE 'UTC', 'YYYY-MM-DD')::text AS day, count(*) AS total
+FROM click_events WHERE link_id = $1
+GROUP BY 1 ORDER BY 1;
+
+-- name: CountLinkClicksByDevice :many
+SELECT device_type, count(*) AS total
+FROM click_events WHERE link_id = $1
+GROUP BY device_type ORDER BY total DESC, device_type;

@@ -154,3 +154,26 @@ func (repo *LinkRepo) SaveClickEvent(ctx context.Context, event *entity.ClickEve
 	event.ClickedAt = result.ClickedAt.Time
 	return nil
 }
+
+func (repo *LinkRepo) GetClickStats(ctx context.Context, linkID int) (*entity.LinkStats, error) {
+	total, err := repo.queries.CountLinkClicks(ctx, int64(linkID))
+	if err != nil {
+		return nil, err
+	}
+	days, err := repo.queries.CountLinkClicksByDay(ctx, int64(linkID))
+	if err != nil {
+		return nil, err
+	}
+	devices, err := repo.queries.CountLinkClicksByDevice(ctx, int64(linkID))
+	if err != nil {
+		return nil, err
+	}
+	stats := &entity.LinkStats{Total: total, ByDay: []entity.ClickCount{}, ByDevice: []entity.ClickCount{}}
+	for _, day := range days {
+		stats.ByDay = append(stats.ByDay, entity.ClickCount{Label: day.Day, Total: day.Total})
+	}
+	for _, device := range devices {
+		stats.ByDevice = append(stats.ByDevice, entity.ClickCount{Label: device.DeviceType, Total: device.Total})
+	}
+	return stats, nil
+}

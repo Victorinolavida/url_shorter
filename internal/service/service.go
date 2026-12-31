@@ -11,4 +11,5 @@ type LinkService interface {
 	ExpireActiveLinks(context.Context) error
 	GetActiveLinkByCode(context.Context, string) (*entity.Link, error)
 	RecordLinkClickEvent(context.Context, *entity.ClickEvent) error
+	GetLinkStats(context.Context, string) (*entity.LinkStats, error)
 }

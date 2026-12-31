@@ -46,6 +46,7 @@ func main() {
 	wg.Add(1)
 	wg.Go(func() {
 		defer wg.Done()
+		slog.Info("starting worker")
 		runWorker(ctx, conf.WorkerInterval, serv)
 	})
 

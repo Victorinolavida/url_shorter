@@ -14,4 +14,5 @@ type LinkRepository interface {
 	GetActiveByCode(context.Context, string) (*entity.Link, error)
 	ExpireLinks(context.Context) ([]string, error)
 	SaveClickEvent(ctx context.Context, event *entity.ClickEvent) error
+	GetClickStats(context.Context, int) (*entity.LinkStats, error)
 }

@@ -115,7 +115,23 @@ func (h *Handler) publicURL(code string) string {
 
 func (h *Handler) RegisterRoutes(r chi.Router) {
 	r.Post("/url-shorten", h.HandleCreateCode)
+	r.Get("/links/{code}/stats", h.HandleStats)
 	r.Get("/{code}", h.HandleRedirect)
+}
+
+func (h *Handler) HandleStats(w http.ResponseWriter, r *http.Request) {
+	code := chi.URLParam(r, "code")
+	stats, err := h.service.GetLinkStats(r.Context(), code)
+	if err != nil {
+		if errors.Is(err, apperrors.ErrLinkNotFound) {
+			httpjson.WriteErrMsg(w, http.StatusNotFound, "link not found")
+			return
+		}
+		httpjson.WriteErrResponse(w, err)
+		return
+	}
+	stats.URL = h.publicURL(code)
+	httpjson.WriteJsonResponse(w, stats, http.StatusOK)
 }
 
 func clientIP(r *http.Request, hops int) string {
