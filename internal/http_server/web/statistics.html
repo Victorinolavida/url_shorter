@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Statistics | URL Shorter</title>
+  <link rel="stylesheet" href="/assets/style.css">
+  <script src="/assets/statistics.js" defer></script>
+</head>
+<body>
+  <main>
+    <a href="/">Create a link</a>
+    <h1>Statistics</h1>
+    <p id="message" role="status">Loading statistics...</p>
+    <div id="stats" hidden>
+      <p>Short link: <a id="short-url" target="_blank" rel="noopener noreferrer"></a></p>
+      <p>Status: <span id="link-status"></span><br>Expiration: <span id="expiration"></span></p>
+      <h2>Total clicks: <span id="total"></span></h2>
+      <p class="note">Counts include detected bots. Dates are in UTC.</p>
+      <section><h2>Clicks per day</h2><div id="days"></div></section>
+      <section><h2>Clicks by device</h2><div id="devices"></div></section>
+    </div>
+  </main>
+</body>
+</html>

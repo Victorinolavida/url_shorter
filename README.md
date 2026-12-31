@@ -61,6 +61,10 @@ just run-worker
 
 With the example configuration, the API listens on `http://localhost:5100`. Docker Compose runs only PostgreSQL and Redis; the API and worker run locally.
 
+Open `http://localhost:5100/` in a browser to create and copy short links. The frontend is embedded in the API binary and needs no separate build or development server. The expiration shown for a returned link is authoritative: an existing active link for the same URL can be reused.
+
+After creating a link, select **View statistics** to see its total clicks and breakdowns by day and device. Statistics are public to anyone with the link code, remain available after expiration, include detected bots, and use UTC for daily totals. Click recording can fail independently of a redirect, so counts are best-effort.
+
 ### Quick Check
 
 ```sh
@@ -124,6 +128,7 @@ The migration commands use `DATABASE_URL` separately from the application's data
 | --- | --- | --- |
 | `GET` | `/health` | Health check |
 | `POST` | `/url-shorten` | Create or reuse a short link |
+| `GET` | `/links/{code}/stats` | Public click statistics for a link |
 | `GET` | `/{code}` | Redirect to the original URL |
 
 See [`openapi.yaml`](openapi.yaml) for request and response schemas.
@@ -161,6 +166,7 @@ internal/service/   Business logic
 internal/repository/ Database access
 internal/handler/   HTTP handlers
 internal/http_server/ Server wiring and middleware
+internal/http_server/web/ Embedded frontend assets
 internal/httpjson/  JSON request/response helpers
 utils/logger/       slog setup
 ```

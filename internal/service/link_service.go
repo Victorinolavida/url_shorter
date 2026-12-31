@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"time"
 
 	"url_shorter/cache"
 	"url_shorter/internal/entity"
@@ -81,4 +82,21 @@ func (s *LinkServ) GetActiveLinkByCode(ctx context.Context, code string) (*entit
 
 func (s *LinkServ) RecordLinkClickEvent(ctx context.Context, event *entity.ClickEvent) error {
 	return s.repo.SaveClickEvent(ctx, event)
+}
+
+func (s *LinkServ) GetLinkStats(ctx context.Context, code string) (*entity.LinkStats, error) {
+	link, err := s.repo.GetByCode(ctx, code)
+	if err != nil {
+		return nil, err
+	}
+	stats, err := s.repo.GetClickStats(ctx, link.ID)
+	if err != nil {
+		return nil, err
+	}
+	stats.Status = link.Status.String()
+	if link.Status == entity.ActiveStatus && link.ExpiresAt != nil && !link.ExpiresAt.After(time.Now()) {
+		stats.Status = entity.ExpiredStatus.String()
+	}
+	stats.ExpiresAt = link.ExpiresAt
+	return stats, nil
 }

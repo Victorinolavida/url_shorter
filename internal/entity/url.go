@@ -31,7 +31,7 @@ func NewURL(raw string) (*Url, error) {
 	}
 	url, err := url.ParseRequestURI(trimedUrl)
 	if err != nil {
-		return nil, err
+		return nil, apperrors.ErrInvalidURL
 	}
 	if !slices.Contains(ValidSchema, url.Scheme) {
 		return nil, apperrors.ErrInvalidURLSchema
@@ -42,7 +42,7 @@ func NewURL(raw string) (*Url, error) {
 	if url.Port() != "" {
 		port, err := strconv.Atoi(url.Port())
 		if err != nil {
-			return nil, err
+			return nil, apperrors.ErrInvalidURL
 		}
 		if port < portRange[0] || port > portRange[1] {
 			return nil, apperrors.ErrInvalidPort
@@ -51,9 +51,9 @@ func NewURL(raw string) (*Url, error) {
 	if url.User != nil {
 		return nil, apperrors.ErrNoUserInfo
 	}
-	hash := sha256.Sum256([]byte(raw))
+	hash := sha256.Sum256([]byte(trimedUrl))
 	return &Url{
-		Raw:  raw,
+		Raw:  trimedUrl,
 		Hash: hash[:],
 	}, nil
 }

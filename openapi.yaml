@@ -77,6 +77,52 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+  /links/{code}/stats:
+    get:
+      tags:
+        - Links
+      operationId: getLinkStats
+      summary: Get public click statistics for a link
+      description: Includes detected bots. Daily counts use UTC. Available after expiration.
+      parameters:
+        - name: code
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Click statistics.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [url, status, expires_at, total_clicks, by_day, by_device]
+                properties:
+                  url:
+                    type: string
+                    format: uri
+                  status:
+                    type: string
+                  expires_at:
+                    type: string
+                    format: date-time
+                    nullable: true
+                  total_clicks:
+                    type: integer
+                    format: int64
+                  by_day:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/ClickCount"
+                  by_device:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/ClickCount"
+        "404":
+          description: Link not found.
+        "500":
+          description: Internal server error.
   /{code}:
     get:
       tags:
@@ -122,6 +168,16 @@ paths:
                 $ref: "#/components/schemas/ErrorResponse"
 components:
   schemas:
+    ClickCount:
+      type: object
+      required: [label, total]
+      properties:
+        label:
+          type: string
+          description: UTC date or device type (empty if unknown).
+        total:
+          type: integer
+          format: int64
     CreateLinkRequest:
       type: object
       additionalProperties: false

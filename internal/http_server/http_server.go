@@ -2,6 +2,7 @@ package httpserver
 
 import (
 	"context"
+	"embed"
 	"log/slog"
 	"net/http"
 	"strconv"
@@ -16,6 +17,9 @@ import (
 )
 
 var defaultPort = 8080
+
+//go:embed web/*
+var webFiles embed.FS
 
 type ServerInterface interface {
 	Start() error
@@ -80,6 +84,21 @@ func NewHttpServer(conf config.Server) ServerInterface {
 
 	r.Get("/health", func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusOK)
+	})
+	r.Get("/", func(w http.ResponseWriter, r *http.Request) {
+		http.ServeFileFS(w, r, webFiles, "web/index.html")
+	})
+	r.Get("/assets/style.css", func(w http.ResponseWriter, r *http.Request) {
+		http.ServeFileFS(w, r, webFiles, "web/style.css")
+	})
+	r.Get("/assets/app.js", func(w http.ResponseWriter, r *http.Request) {
+		http.ServeFileFS(w, r, webFiles, "web/app.js")
+	})
+	r.Get("/pages/statistics", func(w http.ResponseWriter, r *http.Request) {
+		http.ServeFileFS(w, r, webFiles, "web/statistics.html")
+	})
+	r.Get("/assets/statistics.js", func(w http.ResponseWriter, r *http.Request) {
+		http.ServeFileFS(w, r, webFiles, "web/statistics.js")
 	})
 
 	return httpSvc

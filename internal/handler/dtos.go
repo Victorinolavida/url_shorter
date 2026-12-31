@@ -3,6 +3,8 @@ package handler
 import (
 	"fmt"
 	"time"
+
+	apperrors "url_shorter/internal/errors"
 )
 
 type CreateRequest struct {
@@ -21,12 +23,8 @@ func CalculateExpiration(expiresIn *string) (*time.Time, error) {
 	}
 
 	duration, err := time.ParseDuration(*expiresIn)
-	if err != nil {
-		return nil, fmt.Errorf("invalid expires_in: %w", err)
-	}
-
-	if duration <= 0 {
-		return nil, fmt.Errorf("expires_in must be positive")
+	if err != nil || duration <= 0 {
+		return nil, fmt.Errorf("%w: expires_in must be a positive duration such as 30m or 24h", apperrors.ErrInvalidExpiration)
 	}
 
 	expiresAt := time.Now().Add(duration)

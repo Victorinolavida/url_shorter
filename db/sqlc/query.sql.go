@@ -11,6 +11,79 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const countLinkClicks = `-- name: CountLinkClicks :one
+SELECT count(*) FROM click_events WHERE link_id = $1
+`
+
+func (q *Queries) CountLinkClicks(ctx context.Context, linkID int64) (int64, error) {
+	row := q.db.QueryRow(ctx, countLinkClicks, linkID)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
+const countLinkClicksByDay = `-- name: CountLinkClicksByDay :many
+SELECT to_char(clicked_at AT TIME ZONE 'UTC', 'YYYY-MM-DD')::text AS day, count(*) AS total
+FROM click_events WHERE link_id = $1
+GROUP BY 1 ORDER BY 1
+`
+
+type CountLinkClicksByDayRow struct {
+	Day   string
+	Total int64
+}
+
+func (q *Queries) CountLinkClicksByDay(ctx context.Context, linkID int64) ([]CountLinkClicksByDayRow, error) {
+	rows, err := q.db.Query(ctx, countLinkClicksByDay, linkID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []CountLinkClicksByDayRow
+	for rows.Next() {
+		var i CountLinkClicksByDayRow
+		if err := rows.Scan(&i.Day, &i.Total); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const countLinkClicksByDevice = `-- name: CountLinkClicksByDevice :many
+SELECT device_type, count(*) AS total
+FROM click_events WHERE link_id = $1
+GROUP BY device_type ORDER BY total DESC, device_type
+`
+
+type CountLinkClicksByDeviceRow struct {
+	DeviceType string
+	Total      int64
+}
+
+func (q *Queries) CountLinkClicksByDevice(ctx context.Context, linkID int64) ([]CountLinkClicksByDeviceRow, error) {
+	rows, err := q.db.Query(ctx, countLinkClicksByDevice, linkID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []CountLinkClicksByDeviceRow
+	for rows.Next() {
+		var i CountLinkClicksByDeviceRow
+		if err := rows.Scan(&i.DeviceType, &i.Total); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const createClickEvent = `-- name: CreateClickEvent :one
 INSERT INTO click_events (
     link_id,

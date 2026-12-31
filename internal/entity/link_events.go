@@ -45,20 +45,27 @@ func NewClickEvent(
 	return &ClickEvent{
 		LinkID:     linkID,
 		UserAgent:  truncateUA(userAgent),
-		Browser:    browser,
-		Os:         osReq,
+		Browser:    validText(browser),
+		Os:         validText(osReq),
 		IsBot:      isBot,
-		DeviceType: deviceType,
-		Country:    country,
+		DeviceType: validText(deviceType),
+		Country:    validText(country),
 		IPHash:     ipHash,
 		StatusCode: statusCode,
 	}, nil
 }
 
+// validText removes invalid UTF-8, which PostgreSQL rejects. These values come
+// from request headers, so they can contain any bytes.
+func validText(s string) string {
+	return strings.ToValidUTF8(s, "")
+}
+
 func truncateUA(s string) string {
+	s = validText(s)
 	if len(s) <= maxUserAgentSize {
 		return s
 	}
 	// cut on a byte boundary, then drop any broken trailing UTF-8
-	return strings.ToValidUTF8(s[:maxUserAgentSize], "")
+	return validText(s[:maxUserAgentSize])
 }
