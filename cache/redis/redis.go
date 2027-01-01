@@ -17,7 +17,13 @@ import (
 	"github.com/redis/go-redis/v9"
 )
 
-const defaultTTL = time.Hour
+const (
+	defaultTTL = time.Hour
+
+	// operationTimeout limits each cache call, including retries, so a slow or
+	// frozen Redis cannot hold up requests that can be served from the database.
+	operationTimeout = 250 * time.Millisecond
+)
 
 type RedisCache struct {
 	cache *redisCache.Cache
@@ -29,7 +35,11 @@ func NewRedisClient(conf config.Redis) (cache.Cache, error) {
 		return nil, err
 	}
 
-	client := redis.NewClient(&redis.Options{Addr: addr})
+	client := redis.NewClient(&redis.Options{
+		Addr: addr,
+		// Without this the client ignores context deadlines while reading and writing.
+		ContextTimeoutEnabled: true,
+	})
 
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
@@ -57,6 +67,9 @@ func validateConfig(conf config.Redis) (string, error) {
 }
 
 func (r *RedisCache) Set(ctx context.Context, link *entity.Link) error {
+	ctx, cancel := context.WithTimeout(ctx, operationTimeout)
+	defer cancel()
+
 	ttl := defaultTTL
 	if link.ExpiresAt != nil {
 		ttl = time.Until(*link.ExpiresAt)
@@ -76,6 +89,9 @@ func (r *RedisCache) Set(ctx context.Context, link *entity.Link) error {
 }
 
 func (r *RedisCache) Get(ctx context.Context, code string) (*entity.Link, error) {
+	ctx, cancel := context.WithTimeout(ctx, operationTimeout)
+	defer cancel()
+
 	link := new(entity.Link)
 	if err := r.cache.Get(ctx, code, link); err != nil {
 		if errors.Is(err, redisCache.ErrCacheMiss) {
@@ -87,5 +103,8 @@ func (r *RedisCache) Get(ctx context.Context, code string) (*entity.Link, error)
 }
 
 func (r *RedisCache) Delete(ctx context.Context, code string) error {
+	ctx, cancel := context.WithTimeout(ctx, operationTimeout)
+	defer cancel()
+
 	return r.cache.Delete(ctx, code)
 }

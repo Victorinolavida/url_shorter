@@ -1,8 +1,13 @@
 package redis
 
 import (
+	"bufio"
+	"io"
 	"net"
 	"os"
+	"strconv"
+	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -126,4 +131,105 @@ func TestCacheGetCorruptedValue(t *testing.T) {
 	_, err := linkCache.Get(t.Context(), code)
 	require.Error(t, err)
 	require.NotErrorIs(t, err, cache.ErrCacheMiss)
+}
+
+// startFakeRedis answers commands until hung is set, then keeps connections
+// open without replying, like a frozen Redis server.
+func startFakeRedis(t *testing.T) (conf config.Redis, hung *atomic.Bool) {
+	t.Helper()
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	require.NoError(t, err)
+	t.Cleanup(func() { listener.Close() })
+
+	hung = new(atomic.Bool)
+	go func() {
+		for {
+			conn, err := listener.Accept()
+			if err != nil {
+				return
+			}
+			go func() {
+				defer conn.Close()
+				reader := bufio.NewReader(conn)
+				for {
+					name, err := readCommand(reader)
+					if err != nil {
+						return
+					}
+					if hung.Load() {
+						continue
+					}
+					reply := "+OK\r\n"
+					if name == "HELLO" {
+						reply = "-ERR unknown command\r\n"
+					}
+					if _, err := io.WriteString(conn, reply); err != nil {
+						return
+					}
+				}
+			}()
+		}
+	}()
+
+	host, port, err := net.SplitHostPort(listener.Addr().String())
+	require.NoError(t, err)
+	return config.Redis{Host: host, Port: port}, hung
+}
+
+// readCommand reads one Redis command and returns its upper-case name.
+func readCommand(reader *bufio.Reader) (string, error) {
+	readLength := func() (int, error) {
+		line, err := reader.ReadString('\n')
+		if err != nil {
+			return 0, err
+		}
+		return strconv.Atoi(strings.TrimSpace(line[1:]))
+	}
+	count, err := readLength()
+	if err != nil {
+		return "", err
+	}
+	var name string
+	for i := range count {
+		size, err := readLength()
+		if err != nil {
+			return "", err
+		}
+		arg := make([]byte, size+2)
+		if _, err := io.ReadFull(reader, arg); err != nil {
+			return "", err
+		}
+		if i == 0 {
+			name = strings.ToUpper(string(arg[:size]))
+		}
+	}
+	return name, nil
+}
+
+func TestCacheFailsFastWhenRedisHangs(t *testing.T) {
+	conf, hung := startFakeRedis(t)
+	linkCache, err := NewRedisClient(conf)
+	require.NoError(t, err)
+	link := &entity.Link{Code: "code", Status: entity.ActiveStatus}
+	require.NoError(t, linkCache.Set(t.Context(), link))
+
+	hung.Store(true)
+	past := time.Now().Add(-time.Minute)
+	for name, call := range map[string]func() error{
+		"get":         func() error { _, err := linkCache.Get(t.Context(), "code"); return err },
+		"set":         func() error { return linkCache.Set(t.Context(), link) },
+		"set expired": func() error { return linkCache.Set(t.Context(), &entity.Link{Code: "code", ExpiresAt: &past}) },
+		"delete":      func() error { return linkCache.Delete(t.Context(), "code") },
+	} {
+		t.Run(name, func(t *testing.T) {
+			start := time.Now()
+			err := call()
+			require.Error(t, err)
+			require.NotErrorIs(t, err, cache.ErrCacheMiss)
+			require.Less(t, time.Since(start), time.Second)
+		})
+	}
+
+	hung.Store(false)
+	require.NoError(t, linkCache.Set(t.Context(), link), "the cache works again once Redis recovers")
 }
