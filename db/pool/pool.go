@@ -3,6 +3,7 @@ package pool
 import (
 	"context"
 	"fmt"
+	"net/url"
 	"time"
 
 	"url_shorter/config"
@@ -16,7 +17,14 @@ const (
 )
 
 func buildDSN(user, password, host string, port int, database string) string {
-	return fmt.Sprintf("postgres://%s:%s@%s:%d/%s?sslmode=disable", user, password, host, port, database)
+	dsn := url.URL{
+		Scheme:   "postgres",
+		User:     url.UserPassword(user, password),
+		Host:     fmt.Sprintf("%s:%d", host, port),
+		Path:     "/" + database,
+		RawQuery: "sslmode=disable",
+	}
+	return dsn.String()
 }
 
 func NewPool(ctx context.Context, conf config.Database) (*pgxpool.Pool, error) {

@@ -22,13 +22,16 @@ func TestBuildDSN(t *testing.T) {
 }
 
 func TestBuildDSNSpecialCharacters(t *testing.T) {
-	t.Skip("open question: the user and password are not escaped, so some passwords cannot be used")
-
-	const password = "p/a?s#s%w@rd"
-	got, err := pgxpool.ParseConfig(buildDSN("app", password, "db", 5433, "links"))
-	require.NoError(t, err)
-	require.Equal(t, password, got.ConnConfig.Password)
-	require.Equal(t, "db", got.ConnConfig.Host)
+	for _, value := range []string{"p/a?s#s%w@r:d", "with space", "100%25", "a+b&c=d", "ñandú", `quote'"\`, "[x]"} {
+		got, err := pgxpool.ParseConfig(buildDSN(value, value, "db", 5433, value))
+		require.NoError(t, err, value)
+		require.Equal(t, value, got.ConnConfig.User)
+		require.Equal(t, value, got.ConnConfig.Password)
+		require.Equal(t, value, got.ConnConfig.Database)
+		require.Equal(t, "db", got.ConnConfig.Host)
+		require.EqualValues(t, 5433, got.ConnConfig.Port)
+		require.Nil(t, got.ConnConfig.TLSConfig, "sslmode=disable must still apply")
+	}
 }
 
 func TestNewPool(t *testing.T) {
